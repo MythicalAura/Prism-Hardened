@@ -80,16 +80,70 @@ Every platform is enabled by setting its environment variable(s) — see the [�
 - Destination environment variables are validated at startup: a key without a valid `rtmp://`/`rtmps://` URL aborts the container with a clear error instead of producing a broken config.
 - The build itself is pinned and slim: nginx 1.26.3 + nginx-rtmp-module 1.2.2 from SHA256-verified tarballs, a digest-pinned Go toolchain for the validator, Debian bookworm-slim runtime, and a TCP healthcheck on 1935.
 
+## ✅ Requirements
+
+- A Linux server (VPS or dedicated) — Ubuntu or Debian recommended. The Quick start below walks through SSH access, Docker installation and firewall setup from scratch.
+- Sizing: ~2 vCPU / 2 GB RAM comfortably handles 1080p60 to several destinations.
+- Outbound access from the server to your streaming platforms.
+
 ## 🚀 Quick start
 
-1. Get this repository onto your server and build the image:
+1. **SSH into your VPS:**
+
+```bash
+ssh root@<server-IP>
+```
+
+   - On the first connection you'll be asked to confirm the host's fingerprint — type `yes`.
+   - The password prompt shows **nothing** while you type (no `*`, no cursor movement) — that's normal, not a freeze. Use the password from your VPS provider's dashboard, or the SSH key you set up.
+
+2. **Install Docker** (Ubuntu/Debian):
+
+```bash
+sudo apt update
+sudo apt upgrade -y        # optional on a fresh VPS; can take a few minutes
+sudo apt install -y docker.io
+sudo systemctl enable --now docker
+docker --version           # sanity check: should print a version
+```
+
+   - This project uses plain `docker build` / `docker run` only — Docker Compose is not needed.
+   - If you log in as a non-root user: run `sudo usermod -aG docker $USER`, then log out and back in (or prefix every `docker` command with `sudo`).
+
+3. **Open the ingest port (1935):**
+
+```bash
+sudo ufw allow 1935/tcp    # only needed if ufw is active on the server
+```
+
+   - Also allow inbound TCP 1935 in your **VPS provider's** firewall panel (Hetzner Cloud Firewall, OVH, DigitalOcean Cloud Firewall, …) — that is separate from the server's own firewall. Without it, OBS can't connect even when everything else is correct.
+
+4. **Get the image and build it:**
+
+   Option A — build straight from GitHub (no clone needed):
+
+```bash
+docker build -t prism-hardened https://github.com/MythicalAura/Prism-Hardened.git
+```
+
+   (Pin a version by appending `#main` or `#<tag>` to the URL.)
+
+   Option B — clone first, then build from the folder:
 
 ```bash
 git clone https://github.com/MythicalAura/Prism-Hardened && cd Prism-Hardened
 docker build -t prism-hardened .
 ```
 
-2. Start the container with one `-e` line per destination. **Remove the lines for platforms you don't use.**
+   Either way, verify the result:
+
+```bash
+docker images prism-hardened
+```
+
+   You should see a `prism-hardened` / `latest` row of roughly 240 MB.
+
+5. **Start the container** with one `-e` line per destination. **Remove the lines for platforms you don't use.**
 
 ```bash
 docker run -d -p 1935:1935 --name prism-hardened \
@@ -104,7 +158,7 @@ docker run -d -p 1935:1935 --name prism-hardened \
 
 Tip: to keep secrets out of your shell history, put the `-e` lines in an `--env-file` instead.
 
-3. Read your stream destination from the logs:
+6. **Read your stream destination from the logs:**
 
 ```bash
 docker logs prism-hardened
@@ -121,9 +175,9 @@ docker logs prism-hardened
 
 (Without `INGEST_KEY` the last line instead reads `Your Stream Key Does Not Matter`.)
 
-4. In OBS → Settings → Stream: Service `Custom...`, Server = the destination from the logs. Stream Key = your `INGEST_KEY` value — or anything at all if you didn't set one.
+7. In OBS → Settings → Stream: Service `Custom...`, Server = the destination from the logs. Stream Key = your `INGEST_KEY` value — or anything at all if you didn't set one.
 
-5. Start streaming. Test with one or two destinations first.
+8. Start streaming. Test with one or two destinations first.
 
 ## 🔌 Ports
 
