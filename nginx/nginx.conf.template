@@ -6,7 +6,7 @@ rtmp {
     server {
         listen 1935;
         listen [::]:1935 ipv6only=on;
-        chunk_size 4096;
+        chunk_size ${RTMP_CHUNK_SIZE};
 
         application ${STREAM_APP} {
             live on;
@@ -26,3 +26,8 @@ rtmp {
     }
 
 }
+
+# Optional localhost-only RTMP stats endpoint. docker-entrypoint.sh always
+# generates /etc/nginx/stats.conf (a comment-only placeholder when
+# RTMP_STATS_PORT is unset), so this include is always resolvable.
+include /etc/nginx/stats.conf;
