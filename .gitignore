@@ -1,0 +1,7 @@
+# Local files that may contain stream keys
+.env
+.env.*
+
+# OS / editor junk
+Thumbs.db
+.DS_Store

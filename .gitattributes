@@ -1,0 +1,4 @@
+# Keep all files LF everywhere: Docker builds and the entrypoint
+# shell script break if git checks them out with CRLF line endings.
+* text=auto eol=lf
+*.sh text eol=lf
