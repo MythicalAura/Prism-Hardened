@@ -1,26 +1,49 @@
-FROM buildpack-deps:bullseye
+# syntax=docker/dockerfile:1
 
-ENV NGINX_VERSION nginx-1.18.0
-ENV NGINX_RTMP_MODULE_VERSION 1.2.1
+# ---------------------------------------------------------------------------
+# prism-hardened - self-hosted RTMP multistreaming relay
+#
+# Multi-stage build:
+#   1. "build"  - compiles nginx + nginx-rtmp-module from source (bookworm)
+#   2. runtime  - minimal debian:bookworm-slim with only what the relay needs
+#
+# Source tarballs are version- and SHA256-pinned for reproducible builds.
+# ---------------------------------------------------------------------------
+
+ARG NGINX_VERSION=1.26.3
+ARG NGINX_SHA256=69ee2b237744036e61d24b836668aad3040dda461fe6f570f1787eab570c75aa
+ARG RTMP_MODULE_VERSION=1.2.2
+ARG RTMP_MODULE_SHA256=07f19b7bffec5e357bb8820c63e5281debd45f5a2e6d46b1636d9202c3e09d78
+
+# ------------------------------ build stage --------------------------------
+FROM debian:bookworm-slim AS build
+
+ARG NGINX_VERSION
+ARG NGINX_SHA256
+ARG RTMP_MODULE_VERSION
+ARG RTMP_MODULE_SHA256
 
 RUN apt-get update && \
-    apt-get install -y ca-certificates openssl libssl-dev stunnel4 gettext && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        gcc \
+        libc6-dev \
+        make \
+        wget \
+        zlib1g-dev \
+        libpcre2-dev \
+        libssl-dev && \
     rm -rf /var/lib/apt/lists/*
 
-RUN mkdir -p /tmp/build/nginx && \
-    cd /tmp/build/nginx && \
-    wget -O ${NGINX_VERSION}.tar.gz https://nginx.org/download/${NGINX_VERSION}.tar.gz && \
-    tar -zxf ${NGINX_VERSION}.tar.gz
-
-RUN mkdir -p /tmp/build/nginx-rtmp-module && \
-    cd /tmp/build/nginx-rtmp-module && \
-    wget -O nginx-rtmp-module-${NGINX_RTMP_MODULE_VERSION}.tar.gz https://github.com/arut/nginx-rtmp-module/archive/v${NGINX_RTMP_MODULE_VERSION}.tar.gz && \
-    tar -zxf nginx-rtmp-module-${NGINX_RTMP_MODULE_VERSION}.tar.gz && \
-    cd nginx-rtmp-module-${NGINX_RTMP_MODULE_VERSION}
-
-
-# nginx goes to /usr/local/nginx
-RUN cd /tmp/build/nginx/${NGINX_VERSION} && \
+RUN set -eux; \
+    mkdir -p /tmp/build && cd /tmp/build; \
+    wget -q "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz"; \
+    echo "${NGINX_SHA256}  nginx-${NGINX_VERSION}.tar.gz" | sha256sum -c -; \
+    tar -xzf "nginx-${NGINX_VERSION}.tar.gz"; \
+    wget -q -O nginx-rtmp-module.tar.gz "https://github.com/arut/nginx-rtmp-module/archive/refs/tags/v${RTMP_MODULE_VERSION}.tar.gz"; \
+    echo "${RTMP_MODULE_SHA256}  nginx-rtmp-module.tar.gz" | sha256sum -c -; \
+    tar -xzf nginx-rtmp-module.tar.gz; \
+    cd "nginx-${NGINX_VERSION}"; \
     ./configure \
         --sbin-path=/usr/local/sbin/nginx \
         --conf-path=/etc/nginx/nginx.conf \
@@ -31,84 +54,68 @@ RUN cd /tmp/build/nginx/${NGINX_VERSION} && \
         --http-client-body-temp-path=/tmp/nginx-client-body \
         --with-http_ssl_module \
         --with-threads \
-        --with-ipv6 \
-        --add-module=/tmp/build/nginx-rtmp-module/nginx-rtmp-module-${NGINX_RTMP_MODULE_VERSION} && \
-    make -j $(getconf _NPROCESSORS_ONLN) CFLAGS="-Wno-error" && \
-    make install && \
-    mkdir /var/lock/nginx && \
+        --add-module="/tmp/build/nginx-rtmp-module-${RTMP_MODULE_VERSION}"; \
+    make -j "$(getconf _NPROCESSORS_ONLN)"; \
+    make install; \
     rm -rf /tmp/build
 
-RUN ln -sf /dev/stdout /var/log/nginx/access.log && \
+# Differences from the old single-stage (bullseye) Dockerfile:
+# - --with-ipv6 dropped: deprecated in nginx 1.26 (IPv6 is enabled by default).
+# - CFLAGS="-Wno-error" dropped: not needed with bookworm's gcc 12.
+# - Build toolchain stays in the builder stage; the runtime image is slim.
+
+# ----------------------------- runtime stage -------------------------------
+FROM debian:bookworm-slim
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        gettext-base \
+        libpcre2-8-0 \
+        libssl3 \
+        stunnel4 \
+        zlib1g && \
+    rm -rf /var/lib/apt/lists/* && \
+    mkdir -p /var/run/nginx /var/log/nginx /var/lock/nginx /tmp/nginx-client-body /etc/stunnel/conf.d && \
+    ln -sf /dev/stdout /var/log/nginx/access.log && \
     ln -sf /dev/stderr /var/log/nginx/error.log
+
+COPY --from=build /usr/local/sbin/nginx /usr/local/sbin/nginx
 
 COPY nginx/nginx.conf.template /etc/nginx/nginx.conf.template
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 
-# Config Stunnel
-RUN mkdir -p  /etc/stunnel/conf.d
+# stunnel: RTMPS tunnels to Facebook (19350), Instagram (19351),
+# Cloudflare (19352) and Kick (19353)
 COPY stunnel/stunnel.conf /etc/stunnel/stunnel.conf
 COPY stunnel/default-stunnel4 /etc/default/stunnel4
-
-#Facebook Stunnel Port 19350
 COPY stunnel/facebook.conf /etc/stunnel/conf.d/facebook.conf
-
-#Instagram Stunnel Port 19351
 COPY stunnel/instagram.conf /etc/stunnel/conf.d/instagram.conf
-
-#Cloudflare Stunnel Port 19352
 COPY stunnel/cloudflare.conf /etc/stunnel/conf.d/cloudflare.conf
-
-#Kick Stunnel Port 19353
 COPY stunnel/kick.conf /etc/stunnel/conf.d/kick.conf
 
-#Youtube
-ENV YOUTUBE_URL rtmp://a.rtmp.youtube.com/live2/
-ENV YOUTUBE_KEY ""
-
-#Facebook
-ENV FACEBOOK_URL rtmp://127.0.0.1:19350/rtmp/
-ENV FACEBOOK_KEY ""
-
-#Instagram
-ENV INSTAGRAM_URL rtmp://127.0.0.1:19351/rtmp/
-ENV INSTAGRAM_KEY ""
-
-#Cloudflare
-ENV CLOUDFLARE_URL rtmp://127.0.0.1:19352/live/
-ENV CLOUDFLARE_KEY ""
-
-#Twitch
-ENV TWITCH_URL ""
-ENV TWITCH_KEY ""
-
-#Rtmp1
-ENV RTMP1_URL ""
-ENV RTMP1_KEY ""
-
-#Rtmp2
-ENV RTMP2_URL ""
-ENV RTMP2_KEY ""
-
-#Rtmp3
-ENV RTMP3_URL ""
-ENV RTMP3_KEY ""
-
-#Trovo
-ENV TROVO_URL rtmp://livepush.trovo.live/live/
-ENV TROVO_KEY ""
-
-#Kick
-ENV KICK_URL rtmp://127.0.0.1:19353/kick/
-ENV KICK_KEY ""
-
-ENV DEBUG ""
+# Default ingest URLs. These are functional: docker-entrypoint.sh expands
+# them when only the matching *_KEY is supplied at runtime. Platforms with
+# no built-in default (TWITCH_URL, RTMP1_URL..RTMP3_URL) must be provided
+# via the environment. Stream keys (*_KEY) are intentionally NOT declared
+# here - pass them with `docker run -e` or --env-file at runtime.
+ENV YOUTUBE_URL=rtmp://a.rtmp.youtube.com/live2/ \
+    FACEBOOK_URL=rtmp://127.0.0.1:19350/rtmp/ \
+    INSTAGRAM_URL=rtmp://127.0.0.1:19351/rtmp/ \
+    CLOUDFLARE_URL=rtmp://127.0.0.1:19352/live/ \
+    TROVO_URL=rtmp://livepush.trovo.live/live/ \
+    KICK_URL=rtmp://127.0.0.1:19353/kick/
 
 COPY docker-entrypoint.sh /docker-entrypoint.sh
-
 RUN chmod +x /docker-entrypoint.sh
 
 EXPOSE 1935
 
-ENTRYPOINT ["/docker-entrypoint.sh"]
+# Liveness probe: TCP connect to the RTMP listener (this config has no
+# HTTP server block, so an HTTP check is not possible).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/1935"]
 
+ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]

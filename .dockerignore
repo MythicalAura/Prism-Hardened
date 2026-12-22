@@ -1,0 +1,10 @@
+# The image only needs: Dockerfile, nginx/, stunnel/, docker-entrypoint.sh
+# Everything else stays out of the build context.
+.git
+.gitattributes
+.gitignore
+.github
+*.md
+.env
+.env.*
+tests/
