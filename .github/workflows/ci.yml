@@ -14,7 +14,7 @@ jobs:
     name: Lint (shell + go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # SC2154 (referenced but not assigned) is excluded on purpose: these
       # scripts are driven by container environment variables that are
@@ -46,7 +46,7 @@ jobs:
     name: Build + e2e harness
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Build image
         run: docker build -t prism-hardened:ci .

@@ -26,7 +26,8 @@ SERVER_IP=$(
     echo "unknown-ip"
 )
 
-export STREAM_APP=$(head /dev/urandom | tr -dc A-Za-z0-9 | head -c12)
+STREAM_APP=$(head /dev/urandom | tr -dc A-Za-z0-9 | head -c12)
+export STREAM_APP
 
 # --- 2. fail-fast validation ---------------------------------------------------
 
