@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (shell + go)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # SC2154 (referenced but not assigned) is excluded on purpose: these
+      # scripts are driven by container environment variables that are
+      # intentionally never assigned inside the script itself.
+      - name: Shellcheck
+        run: shellcheck --exclude=SC2154 docker-entrypoint.sh tests/e2e.sh
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ingest-validator/go.mod
+          cache: false
+
+      - name: gofmt
+        run: |
+          out="$(gofmt -l ingest-validator)"
+          if [ -n "$out" ]; then
+            echo "These files are not gofmt-clean:"
+            echo "$out"
+            gofmt -d ingest-validator
+            exit 1
+          fi
+
+      - name: go vet
+        working-directory: ingest-validator
+        run: go vet ./...
+
+  build-and-e2e:
+    name: Build + e2e harness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t prism-hardened:ci .
+
+      - name: End-to-end harness (loopback mode)
+        env:
+          IMAGE: prism-hardened:ci
+        run: bash tests/e2e.sh --skip-build
