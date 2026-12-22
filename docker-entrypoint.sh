@@ -8,7 +8,8 @@
 #   3. Render /etc/nginx/nginx.conf from /etc/nginx/nginx.conf.template
 #      (sed replaces per-platform markers, envsubst expands variables).
 #   4. Generate the optional localhost-only RTMP stats endpoint config.
-#   5. Start stunnel, then exec the container CMD (nginx).
+#   5. Start the optional ingress-key validator (INGEST_KEY).
+#   6. Start stunnel, then exec the container CMD (nginx).
 
 set -e
 
@@ -74,13 +75,31 @@ if [ -n "${RTMP_STATS_PORT}" ]; then
     fi
 fi
 
+# Ingress-key validator port: default 8082, must be a valid port, and must not
+# collide with the stats endpoint when both are in use.
+export INGEST_VALIDATOR_PORT="${INGEST_VALIDATOR_PORT:-8082}"
+if ! [[ "${INGEST_VALIDATOR_PORT}" =~ ^[0-9]+$ ]] \
+    || [ "${INGEST_VALIDATOR_PORT}" -lt 1 ] || [ "${INGEST_VALIDATOR_PORT}" -gt 65535 ]; then
+    die "INGEST_VALIDATOR_PORT is '${INGEST_VALIDATOR_PORT}' - must be a port number between 1 and 65535."
+fi
+if [ -n "${RTMP_STATS_PORT}" ] && [ "${RTMP_STATS_PORT}" = "${INGEST_VALIDATOR_PORT}" ]; then
+    die "RTMP_STATS_PORT and INGEST_VALIDATOR_PORT are both set to ${RTMP_STATS_PORT} - pick different ports."
+fi
+
 # --- 3. banner ------------------------------------------------------------------
+
+if [ -n "${INGEST_KEY}" ]; then
+    # Never print the key itself - only that one is required.
+    KEY_NOTE="# Your Stream Key: REQUIRED - it must equal INGEST_KEY"
+else
+    KEY_NOTE="# Your Stream Key Does Not Matter"
+fi
 
 echo "# ======================================
 # ======================================
 # Your Stream Destination: rtmp://$SERVER_IP/$STREAM_APP
 # ======================================
-# Your Stream Key Does Not Matter
+${KEY_NOTE}
 # ======================================" >&2
 
 # --- 4. render nginx config ------------------------------------------------------
@@ -101,6 +120,16 @@ done
 
 if [ "$ACTIVE" -eq 0 ]; then
     echo "Start local server. (no destinations configured)"
+fi
+
+# Ingress-key auth: wire on_publish to the local validator when INGEST_KEY is
+# set; otherwise leave a comment. The key itself never enters the nginx config
+# - the validator holds it and nginx only forwards the publish event to it.
+if [ -n "${INGEST_KEY}" ]; then
+    echo "Ingress-key validation active: on_publish -> http://127.0.0.1:${INGEST_VALIDATOR_PORT}/validate"
+    sed -i "s|#ingest_auth|on_publish http://127.0.0.1:${INGEST_VALIDATOR_PORT}/validate;|g" "$NGINX_TEMPLATE"
+else
+    sed -i "s|#ingest_auth|# ingress-key validation disabled (set INGEST_KEY to enable)|g" "$NGINX_TEMPLATE"
 fi
 
 # Always render from the template: this expands ${STREAM_APP} (and the
@@ -133,7 +162,28 @@ else
     echo "# RTMP stats disabled: set RTMP_STATS_PORT to enable (binds to 127.0.0.1 only)." > "$STATS_CONF"
 fi
 
-# --- 6. start tunnels + nginx -----------------------------------------------------
+# --- 6. optional ingress-key validator --------------------------------------------
+
+if [ -n "${INGEST_KEY}" ]; then
+    echo "Starting ingress-key validator on 127.0.0.1:${INGEST_VALIDATOR_PORT}."
+    (
+        while :; do
+            # Drop privileges where possible: the validator only binds a high
+            # port on localhost and needs nothing else. "|| true" keeps the
+            # restart loop alive under "set -e" when the validator exits.
+            if command -v setpriv >/dev/null 2>&1; then
+                setpriv --reuid=65534 --regid=65534 --clear-groups \
+                    /usr/local/bin/ingest-validator || true
+            else
+                /usr/local/bin/ingest-validator || true
+            fi
+            echo "WARNING: ingest-validator exited; restarting in 1s." >&2
+            sleep 1
+        done
+    ) &
+fi
+
+# --- 7. start tunnels + nginx -----------------------------------------------------
 
 stunnel4
 

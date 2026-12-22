@@ -4,8 +4,9 @@
 # prism-hardened - self-hosted RTMP multistreaming relay
 #
 # Multi-stage build:
-#   1. "build"  - compiles nginx + nginx-rtmp-module from source (bookworm)
-#   2. runtime  - minimal debian:bookworm-slim with only what the relay needs
+#   1. build           - compiles nginx + nginx-rtmp-module from source (bookworm)
+#   2. validator-build - compiles the ingress-key validator (Go, static binary)
+#   3. runtime         - minimal debian:bookworm-slim with only what the relay needs
 #
 # Source tarballs are version- and SHA256-pinned for reproducible builds.
 # ---------------------------------------------------------------------------
@@ -68,6 +69,18 @@ RUN set -eux; \
 # - CFLAGS="-Wno-error" dropped: not needed with bookworm's gcc 12.
 # - Build toolchain stays in the builder stage; the runtime image is slim.
 
+# --------------------------- validator build stage --------------------------
+# Static Go binary that validates the RTMP ingress key. nginx calls it via the
+# RTMP module's on_publish hook on every publish attempt (see entrypoint).
+# Stdlib-only, CGO disabled -> static binary with no runtime dependencies.
+# Image digest-pinned (golang 1.27-alpine, fetched 2026-12-22).
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS validator-build
+
+WORKDIR /src
+COPY ingest-validator/go.mod ingest-validator/main.go ./
+RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+    -o /ingest-validator .
+
 # ----------------------------- runtime stage -------------------------------
 FROM debian:bookworm-slim
 
@@ -86,6 +99,7 @@ RUN apt-get update && \
     ln -sf /dev/stderr /var/log/nginx/error.log
 
 COPY --from=build /usr/local/sbin/nginx /usr/local/sbin/nginx
+COPY --from=validator-build /ingest-validator /usr/local/bin/ingest-validator
 
 COPY nginx/nginx.conf.template /etc/nginx/nginx.conf.template
 
@@ -114,6 +128,10 @@ ENV YOUTUBE_URL=rtmp://a.rtmp.youtube.com/live2/ \
 # Override at runtime with -e RTMP_CHUNK_SIZE=<bytes>; the entrypoint also
 # applies this default if the variable is unset or empty.
 ENV RTMP_CHUNK_SIZE=4096
+
+# Ingress-key validator listen port (localhost-only inside the container).
+# The validator only runs when INGEST_KEY is set at runtime; see README.
+ENV INGEST_VALIDATOR_PORT=8082
 
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh

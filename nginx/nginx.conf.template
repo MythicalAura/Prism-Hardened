@@ -11,6 +11,7 @@ rtmp {
         application ${STREAM_APP} {
             live on;
             record off;
+            #ingest_auth
             #facebook
             #instagram
             #youtube

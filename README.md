@@ -21,7 +21,7 @@ This repository is a personal, hardened derivative of [Prism](https://github.com
 1. Get this repository onto your server and build the image:
 
 ```bash
-git clone <this-repo-url> && cd Prism-Hardened
+git clone https://github.com/MythicalAura/Prism-Hardened && cd Prism-Hardened
 docker build -t prism-hardened .
 ```
 
@@ -53,7 +53,7 @@ Your Stream Key Does Not Matter
 ======================================
 ```
 
-4. In OBS → Settings → Stream: Service `Custom...`, Server = the destination from the logs, Stream Key = anything.
+4. In OBS → Settings → Stream: Service `Custom...`, Server = the destination from the logs. Stream Key: anything — **unless** you set `INGEST_KEY` (see the table below), in which case it must equal that value.
 
 5. Start streaming. Test with one or two destinations first.
 
@@ -69,15 +69,20 @@ Your Stream Key Does Not Matter
 | `TROVO_KEY` | Trovo stream key | URL built in (`rtmp://livepush.trovo.live/live/`) |
 | `TWITCH_URL` + `TWITCH_KEY` | Twitch ingest server + key | **No default URL — `TWITCH_URL` is required whenever `TWITCH_KEY` is set** (find your ingest server in the Twitch dashboard) |
 | `RTMP1_URL`/`RTMP1_KEY` … `RTMP3_URL`/`RTMP3_KEY` | Up to three custom RTMP destinations | Both URL and key required per destination |
+| `INGEST_KEY` | Your own inbound stream key | When set, your encoder must use exactly this value as its stream key; publishes with any other key are rejected. The key never leaves the container. |
+| `INGEST_VALIDATOR_PORT` | Port of the localhost-only ingress-key validator | Default `8082`; internal to the container, never published |
+| `RTMP_CHUNK_SIZE` | nginx RTMP chunk size in bytes | Default `4096` |
+| `RTMP_STATS_PORT` | Enable a localhost-only RTMP stats endpoint | Unset = disabled; binds `127.0.0.1` inside the container |
 | `DEBUG` | Set to any value to print the generated nginx config at startup | Off by default |
 
-Warning: setting a `*_KEY` whose matching `*_URL` is empty produces an invalid nginx config and the container fails to start. Currently only `TWITCH_URL` has no built-in default.
+Warning: setting a `*_KEY` whose matching `*_URL` is empty (or a URL that is not `rtmp://`/`rtmps://`) makes the container exit immediately with a clear error message. Currently only `TWITCH_URL` has no built-in default.
 
-## Current security model
+## Security model
 
-- The incoming stream key is **not validated**: anyone who learns your server's IP and the random application path can push to your relay and burn your platform keys.
 - The application path is random per container start and only appears in your logs — treat it as a secret and never post logs publicly.
-- Hardening (ingress key validation, startup config validation, stunnel certificate verification, updated base image and nginx) is planned for upcoming versions.
+- **Ingress key (recommended):** set `INGEST_KEY` and configure your encoder to use it as the stream key. Every publish is verified by a small Go validator that listens on `127.0.0.1` *inside the container only* (never reachable from the network); nginx calls it via the RTMP module's `on_publish` hook and rejects anything that doesn't match. The comparison is constant-time, the key is never written to the nginx config, and a successful match is never logged. If the validator is unreachable, publishes are rejected (fail-closed).
+- Outbound platform connections for Facebook, Instagram, Cloudflare and Kick are wrapped in stunnel with full TLS certificate-chain verification.
+- Destination environment variables are validated at startup: a key without a valid `rtmp://`/`rtmps://` URL aborts the container with a clear error instead of producing a broken config.
 
 ## Management
 
