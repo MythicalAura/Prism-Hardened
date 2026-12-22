@@ -52,6 +52,10 @@ RUN set -eux; \
         --lock-path=/var/lock/nginx/nginx.lock \
         --http-log-path=/var/log/nginx/access.log \
         --http-client-body-temp-path=/tmp/nginx-client-body \
+        --http-proxy-temp-path=/tmp/nginx-proxy-temp \
+        --http-fastcgi-temp-path=/tmp/nginx-fastcgi-temp \
+        --http-uwsgi-temp-path=/tmp/nginx-uwsgi-temp \
+        --http-scgi-temp-path=/tmp/nginx-scgi-temp \
         --with-http_ssl_module \
         --with-threads \
         --add-module="/tmp/build/nginx-rtmp-module-${RTMP_MODULE_VERSION}"; \
@@ -84,7 +88,6 @@ RUN apt-get update && \
 COPY --from=build /usr/local/sbin/nginx /usr/local/sbin/nginx
 
 COPY nginx/nginx.conf.template /etc/nginx/nginx.conf.template
-COPY nginx/nginx.conf /etc/nginx/nginx.conf
 
 # stunnel: RTMPS tunnels to Facebook (19350), Instagram (19351),
 # Cloudflare (19352) and Kick (19353)
@@ -106,6 +109,11 @@ ENV YOUTUBE_URL=rtmp://a.rtmp.youtube.com/live2/ \
     CLOUDFLARE_URL=rtmp://127.0.0.1:19352/live/ \
     TROVO_URL=rtmp://livepush.trovo.live/live/ \
     KICK_URL=rtmp://127.0.0.1:19353/kick/
+
+# nginx RTMP chunk size in bytes (template: chunk_size ${RTMP_CHUNK_SIZE}).
+# Override at runtime with -e RTMP_CHUNK_SIZE=<bytes>; the entrypoint also
+# applies this default if the variable is unset or empty.
+ENV RTMP_CHUNK_SIZE=4096
 
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
