@@ -120,7 +120,7 @@ sudo ufw allow 1935/tcp    # only needed if ufw is active on the server
 
 4. **Get the image and build it:**
 
-   Option A — build straight from GitHub (no clone needed):
+   Build straight from GitHub — no clone needed:
 
 ```bash
 docker build -t prism-hardened https://github.com/MythicalAura/Prism-Hardened.git
@@ -128,14 +128,7 @@ docker build -t prism-hardened https://github.com/MythicalAura/Prism-Hardened.gi
 
    (Pin a version by appending `#main` or `#<tag>` to the URL.)
 
-   Option B — clone first, then build from the folder:
-
-```bash
-git clone https://github.com/MythicalAura/Prism-Hardened && cd Prism-Hardened
-docker build -t prism-hardened .
-```
-
-   Either way, verify the result:
+   Then verify the result:
 
 ```bash
 docker images prism-hardened
