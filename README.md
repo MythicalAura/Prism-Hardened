@@ -1,4 +1,4 @@
-# 🔷 prism-hardened
+# 🔷 Prism-Hardened
 
 A self-hosted multistreaming relay: stream once from OBS (or any RTMP software) to your own server, and it rebroadcasts to every platform you configure — Twitch, YouTube, Kick, Trovo, Facebook, Instagram, Cloudflare, and up to three custom RTMP destinations.
 
@@ -7,6 +7,8 @@ This repository is a personal, hardened derivative of [Prism](https://github.com
 [![CI](https://github.com/MythicalAura/Prism-Hardened/actions/workflows/ci.yml/badge.svg)](https://github.com/MythicalAura/Prism-Hardened/actions/workflows/ci.yml)
 
 ## ⚙️ How it works
+
+![prism-hardened at a glance: one RTMP stream from your encoder reaches the container on port 1935 and is rebroadcast simultaneously to every configured platform](docs/architecture.svg)
 
 - A Docker container runs nginx with the RTMP module, listening on port **1935**.
 - On startup, a **random application path** is generated; your stream destination is printed in the container logs.

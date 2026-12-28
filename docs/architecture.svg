@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 600" width="1020" height="600" role="img" aria-labelledby="dTitle dDesc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+  <title id="dTitle">prism-hardened architecture at a glance</title>
+  <desc id="dDesc">One RTMP stream from OBS (or any encoder) reaches the prism-hardened Docker container on port 1935; the container rebroadcasts it simultaneously to every configured platform: YouTube, Twitch, Kick, Facebook, Instagram, Cloudflare, Trovo, and up to three custom RTMP destinations.</desc>
+
+  <defs>
+    <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#6e7681"/>
+    </marker>
+  </defs>
+
+  <!-- ============ encoder (left) ============ -->
+  <rect x="40" y="255" width="210" height="90" rx="14" fill="#e8edf3" stroke="#6e7681" stroke-width="1.5"/>
+  <text x="145" y="293" text-anchor="middle" font-size="20" font-weight="bold" fill="#24292f">OBS</text>
+  <text x="145" y="317" text-anchor="middle" font-size="12" fill="#57606a">any RTMP encoder</text>
+
+  <!-- incoming stream -->
+  <line x1="250" y1="300" x2="388" y2="300" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <text x="319" y="288" text-anchor="middle" font-size="12" fill="#6e7681">RTMP · port 1935</text>
+
+  <!-- ============ your server (center) ============ -->
+  <rect x="390" y="200" width="290" height="200" rx="16" fill="#f6f8fa" stroke="#6e7681" stroke-width="2"/>
+  <text x="535" y="276" text-anchor="middle" font-size="24" font-weight="bold" fill="#24292f">prism-hardened</text>
+  <text x="535" y="304" text-anchor="middle" font-size="13" fill="#57606a">Docker container on your server</text>
+  <text x="535" y="336" text-anchor="middle" font-size="13" font-style="italic" fill="#57606a">stream once → broadcast to many</text>
+
+  <!-- ============ fan-out arrows ============ -->
+  <path d="M 680 220 C 732 220 742 90 788 90" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <path d="M 680 243 C 732 243 742 150 788 150" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <path d="M 680 266 C 732 266 742 210 788 210" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <path d="M 680 289 C 732 289 742 270 788 270" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <path d="M 680 311 C 732 311 742 330 788 330" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <path d="M 680 334 C 732 334 742 390 788 390" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <path d="M 680 357 C 732 357 742 450 788 450" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+  <path d="M 680 380 C 732 380 742 510 788 510" fill="none" stroke="#6e7681" stroke-width="2" stroke-linecap="round" marker-end="url(#arw)"/>
+
+  <!-- ============ destinations (right) ============ -->
+  <!-- YouTube -->
+  <rect x="790" y="68" width="190" height="44" rx="10" fill="#ffebe9" stroke="#cf222e" stroke-width="1.5"/>
+  <text x="885" y="95" text-anchor="middle" font-size="15" font-weight="bold" fill="#a40e26">YouTube</text>
+  <!-- Twitch -->
+  <rect x="790" y="128" width="190" height="44" rx="10" fill="#f4ebff" stroke="#8250df" stroke-width="1.5"/>
+  <text x="885" y="155" text-anchor="middle" font-size="15" font-weight="bold" fill="#5e3ab8">Twitch</text>
+  <!-- Kick -->
+  <rect x="790" y="188" width="190" height="44" rx="10" fill="#dafbe1" stroke="#2da44e" stroke-width="1.5"/>
+  <text x="885" y="215" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a7f37">Kick</text>
+  <!-- Facebook -->
+  <rect x="790" y="248" width="190" height="44" rx="10" fill="#dbecff" stroke="#0969da" stroke-width="1.5"/>
+  <text x="885" y="275" text-anchor="middle" font-size="15" font-weight="bold" fill="#0550ae">Facebook</text>
+  <!-- Instagram -->
+  <rect x="790" y="308" width="190" height="44" rx="10" fill="#ffe4f0" stroke="#bf3989" stroke-width="1.5"/>
+  <text x="885" y="335" text-anchor="middle" font-size="15" font-weight="bold" fill="#97195f">Instagram</text>
+  <!-- Cloudflare -->
+  <rect x="790" y="368" width="190" height="44" rx="10" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="885" y="395" text-anchor="middle" font-size="15" font-weight="bold" fill="#953800">Cloudflare</text>
+  <!-- Trovo -->
+  <rect x="790" y="428" width="190" height="44" rx="10" fill="#d9f4ef" stroke="#0d9488" stroke-width="1.5"/>
+  <text x="885" y="455" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f766e">Trovo</text>
+  <!-- Custom RTMP -->
+  <rect x="790" y="488" width="190" height="44" rx="10" fill="#eef1f4" stroke="#6e7681" stroke-width="1.5"/>
+  <text x="885" y="515" text-anchor="middle" font-size="15" font-weight="bold" fill="#424a53">Custom RTMP ×3</text>
+
+  <!-- ============ caption ============ -->
+  <text x="510" y="572" text-anchor="middle" font-size="13" fill="#6e7681">All enabled destinations receive the stream simultaneously — with automatic reconnect if a platform drops.</text>
+</svg>
